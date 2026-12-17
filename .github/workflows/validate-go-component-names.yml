@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: f0c895866b1daed471aa94fb71f23061e754271b
+          ref: bf83acd0ecd15bc4ef36804e138fcb793329d474
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -28,7 +28,7 @@ jobs:
           cat baseline.log
           test "$status" -ne 0
           grep -q 'component name lost' baseline.log
-          git restore --source=f0c895866b1daed471aa94fb71f23061e754271b -- internal/sbom/sbom.go
+          git restore --source=bf83acd0ecd15bc4ef36804e138fcb793329d474 -- internal/sbom/sbom.go
       - name: Test SBOM packages with race detector
         run: go test -race ./internal/sbom/...
       - name: Build and vet
