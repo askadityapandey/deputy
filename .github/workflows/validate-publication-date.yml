@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: 88416b7e61ab5abda7cfffacc3ff787f44865927
+          ref: 5c8bbb4c126b7c50431086c113d84b085a1becea
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -29,7 +29,7 @@ jobs:
           test "$status" -ne 0
           grep -q 'publication window ignored' baseline.log
           grep -q '999999999Z' baseline.log
-          git restore --source=88416b7e61ab5abda7cfffacc3ff787f44865927 -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
+          git restore --source=5c8bbb4c126b7c50431086c113d84b085a1becea -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
       - name: Verify filters, date parsing and server requests
         run: |
           go test -race ./internal/scanning ./internal/cli/flags
