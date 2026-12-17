@@ -1,0 +1,37 @@
+name: Validate linked worktree refs
+on:
+  push:
+    branches: [validation/linked-worktree-refs]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: a8362bc6be0195dc277673260615fa94ae8f8674
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Reproduce on unchanged repository openers
+        shell: bash
+        run: |
+          git restore --source=70e4468 -- internal/gitutil/refs.go internal/gitutil/diff.go internal/repository/repository.go
+          set +e
+          go test ./internal/gitutil -run TestLinkedWorktreeReferences -count=1 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q 'invalid base reference' baseline.log
+          git restore --source=a8362bc6be0195dc277673260615fa94ae8f8674 -- internal/gitutil/refs.go internal/gitutil/diff.go internal/repository/repository.go
+      - name: Race tests for repository consumers
+        run: go test -race ./internal/gitutil ./internal/repository/... ./internal/inventory ./internal/secrets ./internal/targets/...
+      - name: Build every package
+        run: go build ./...
+      - name: Vet changed packages
+        run: go vet ./internal/gitutil ./internal/repository ./internal/inventory ./internal/secrets ./internal/targets/providers ./internal/cli/...
