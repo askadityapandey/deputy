@@ -1,0 +1,37 @@
+name: Validate CycloneDX license mapping
+on:
+  push:
+    branches: [validation/cdx-license-mapping]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ce65ad9b8804620894f36d5a884d66f7052df5ee
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Reproduce invalid license fields with pinned dependency
+        shell: bash
+        run: |
+          git restore --source=70e4468 -- go.mod go.sum
+          set +e
+          go test ./internal/sbom -run TestWriteCycloneDXLicenseChoices -count=1 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q 'invalid CycloneDX license choice' baseline.log
+          git restore --source=ce65ad9b8804620894f36d5a884d66f7052df5ee -- go.mod go.sum
+      - name: Test SBOM readers and writers with race detector
+        run: go test -race ./internal/sbom/...
+      - name: Build every package
+        run: go build ./...
+      - name: Vet SBOM packages
+        run: go vet ./internal/sbom/...
