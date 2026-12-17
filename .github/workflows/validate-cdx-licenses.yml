@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: 1449f80c11d0e9303b063abb6de067c0658090b1
+          ref: 555fd0d6dfe44dc845ed8bf86c898b14f0178a57
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -28,7 +28,7 @@ jobs:
           cat baseline.log
           test "$status" -ne 0
           grep -q 'invalid CycloneDX license choice' baseline.log
-          git restore --source=1449f80c11d0e9303b063abb6de067c0658090b1 -- go.mod go.sum
+          git restore --source=555fd0d6dfe44dc845ed8bf86c898b14f0178a57 -- go.mod go.sum
       - name: Test SBOM readers and writers with race detector
         run: go test -race ./internal/sbom/...
       - name: Build every package
