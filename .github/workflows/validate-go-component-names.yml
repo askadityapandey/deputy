@@ -1,0 +1,37 @@
+name: Validate Go SBOM component names
+on:
+  push:
+    branches: [validation/go-component-names]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: f0c895866b1daed471aa94fb71f23061e754271b
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Reproduce truncated and lowercased module names
+        shell: bash
+        run: |
+          git restore --source=70e4468 -- internal/sbom/sbom.go
+          set +e
+          go test ./internal/sbom -run TestGoModuleComponentNamesPreserveDeclaredPaths -count=1 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q 'component name lost' baseline.log
+          git restore --source=f0c895866b1daed471aa94fb71f23061e754271b -- internal/sbom/sbom.go
+      - name: Test SBOM packages with race detector
+        run: go test -race ./internal/sbom/...
+      - name: Build and vet
+        run: |
+          go build ./...
+          go vet ./internal/sbom/...
