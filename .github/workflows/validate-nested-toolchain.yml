@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: b0a1c8ce462b56db975011dc6d3f1ad2071b70e1
+          ref: ff20d8775649913fb46e4171d8b8eb35a9f15392
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -29,7 +29,7 @@ jobs:
           test "$status" -ne 0
           grep -q 'toolchain manifest paths' baseline.log
           grep -q 'module was not upgraded: nested/go.mod' baseline.log
-          git restore --source=b0a1c8ce462b56db975011dc6d3f1ad2071b70e1 -- internal/remediation/remediation.go
+          git restore --source=ff20d8775649913fb46e4171d8b8eb35a9f15392 -- internal/remediation/remediation.go
       - name: Reproduce mixed-branch downgrade from review
         shell: bash
         run: |
@@ -41,7 +41,7 @@ jobs:
           cat review.log
           test "$status" -ne 0
           grep -q 'unsafe toolchain target' review.log
-          git restore --source=b0a1c8ce462b56db975011dc6d3f1ad2071b70e1 -- internal/remediation/remediation.go
+          git restore --source=ff20d8775649913fb46e4171d8b8eb35a9f15392 -- internal/remediation/remediation.go
       - name: Reproduce prerelease ordering and vendored manifest feedback
         shell: bash
         run: |
@@ -54,7 +54,7 @@ jobs:
           test "$status" -ne 0
           grep -q 'incorrect prerelease target' feedback.log
           grep -q 'vendored module suppressed mise remediation' feedback.log
-          git restore --source=b0a1c8ce462b56db975011dc6d3f1ad2071b70e1 -- internal/remediation/remediation.go
+          git restore --source=ff20d8775649913fb46e4171d8b8eb35a9f15392 -- internal/remediation/remediation.go
       - name: Reproduce lost safe managed fix from review
         run: |
           git restore --source=e3ebab66538104e0035806ae1ccd760220f4ae25 -- internal/remediation/remediation.go
@@ -65,14 +65,25 @@ jobs:
           cat managed.log
           test "$status" -ne 0
           grep -q 'safe managed fix lost' managed.log
-          git restore --source=b0a1c8ce462b56db975011dc6d3f1ad2071b70e1 -- internal/remediation/remediation.go
+          git restore --source=ff20d8775649913fb46e4171d8b8eb35a9f15392 -- internal/remediation/remediation.go
+      - name: Reproduce loss of version-to-manifest association
+        run: |
+          git restore --source=b0a1c8ce462b56db975011dc6d3f1ad2071b70e1 -- internal/remediation/remediation.go internal/vulnerability/consolidated.go
+          set +e
+          go test ./internal/remediation -run TestToolchainManifestVersionsRemainAssociatedAfterConsolidation -count=1 > attribution.log 2>&1
+          status=$?
+          set -e
+          cat attribution.log
+          test "$status" -ne 0
+          grep -q 'manifest version attribution lost' attribution.log
+          git restore --source=ff20d8775649913fb46e4171d8b8eb35a9f15392 -- internal/remediation/remediation.go internal/vulnerability/consolidated.go
       - name: Check Go formatting
-        run: test -z "$(gofmt -l internal/remediation/remediation.go internal/remediation/toolchain_paths_test.go)"
+        run: test -z "$(gofmt -l internal/remediation/remediation.go internal/remediation/toolchain_paths_test.go internal/vulnerability/consolidated.go)"
       - name: Test planner and real apply with race detector
         run: |
-          go test -race ./internal/remediation/...
+          go test -race ./internal/vulnerability ./internal/remediation/...
           go test -race ./internal/cli/cmd -run 'TestApplyNestedGoToolchainPlan|TestBuildFixResponse' -count=1
       - name: Vet changed packages
-        run: go vet ./internal/remediation ./internal/cli/cmd
+        run: go vet ./internal/vulnerability ./internal/remediation ./internal/cli/cmd
       - name: Build every package
         run: go build ./...
