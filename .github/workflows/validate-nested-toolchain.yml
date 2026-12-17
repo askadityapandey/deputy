@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: 6f4b040e1fd983f64af48eda8b1f87d376fec2e0
+          ref: 30582b2d66bce308be960db8021705823baa6693
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -29,7 +29,19 @@ jobs:
           test "$status" -ne 0
           grep -q 'toolchain manifest paths' baseline.log
           grep -q 'module was not upgraded: nested/go.mod' baseline.log
-          git restore --source=6f4b040e1fd983f64af48eda8b1f87d376fec2e0 -- internal/remediation/remediation.go
+          git restore --source=30582b2d66bce308be960db8021705823baa6693 -- internal/remediation/remediation.go
+      - name: Reproduce mixed-branch downgrade from review
+        shell: bash
+        run: |
+          git restore --source=6f4b040 -- internal/remediation/remediation.go
+          set +e
+          go test ./internal/remediation -run TestGoModuleToolchainTargetNeverDowngrades -count=1 > review.log 2>&1
+          status=$?
+          set -e
+          cat review.log
+          test "$status" -ne 0
+          grep -q 'unsafe toolchain target' review.log
+          git restore --source=30582b2d66bce308be960db8021705823baa6693 -- internal/remediation/remediation.go
       - name: Test planner and real apply with race detector
         run: |
           go test -race ./internal/remediation/...
