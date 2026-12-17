@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: 228c65ee2b01c093bc211ab48f4a983b60a83975
+          ref: e2936aa83c35b2bb68f22214fc296589bfef7e36
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -29,12 +29,25 @@ jobs:
           test "$status" -ne 0
           grep -q 'publication window ignored' baseline.log
           grep -q '999999999Z' baseline.log
-          git restore --source=228c65ee2b01c093bc211ab48f4a983b60a83975 -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
+          git restore --source=e2936aa83c35b2bb68f22214fc296589bfef7e36 -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
+      - name: Reproduce precision loss and missing diff warnings from review
+        shell: bash
+        run: |
+          git restore --source=228c65e -- internal/analysis/osv/convert.go internal/server/diff_handler.go
+          set +e
+          go test ./internal/server -run 'TestScanPublicationWindow|TestDiffPublicationWarnings' -count=1 > review.log 2>&1
+          status=$?
+          set -e
+          cat review.log
+          test "$status" -ne 0
+          grep -q 'publication window ignored' review.log
+          grep -q 'missing side-labeled publication warnings' review.log
+          git restore --source=e2936aa83c35b2bb68f22214fc296589bfef7e36 -- internal/analysis/osv/convert.go internal/server/diff_handler.go
       - name: Verify filters, date parsing and server requests
         run: |
-          go test -race ./internal/scanning ./internal/cli/flags
-          go test -race ./internal/server -run TestScanPublicationWindow -count=1
+          go test -race ./internal/scanning ./internal/cli/flags ./internal/analysis/osv ./internal/proto
+          go test -race ./internal/server -run 'TestScanPublicationWindow|TestDiffPublicationWarnings' -count=1
       - name: Vet changed packages
-        run: go vet ./internal/scanning ./internal/server ./internal/cli/flags
+        run: go vet ./internal/scanning ./internal/server ./internal/cli/flags ./internal/analysis/osv ./internal/proto
       - name: Build every package
         run: go build ./...
