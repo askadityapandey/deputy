@@ -1,0 +1,40 @@
+name: Validate nested Go toolchain remediation
+on:
+  push:
+    branches: [validation/nested-go-toolchain]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: 6f4b040e1fd983f64af48eda8b1f87d376fec2e0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Reproduce wrong manifest paths and incomplete apply
+        shell: bash
+        run: |
+          git restore --source=70e4468 -- internal/remediation/remediation.go
+          set +e
+          go test ./internal/remediation ./internal/cli/cmd -run 'TestCommandsFromConsolidatedGoToolchainManifestPaths|TestApplyNestedGoToolchainPlan' -count=1 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q 'toolchain manifest paths' baseline.log
+          grep -q 'module was not upgraded: nested/go.mod' baseline.log
+          git restore --source=6f4b040e1fd983f64af48eda8b1f87d376fec2e0 -- internal/remediation/remediation.go
+      - name: Test planner and real apply with race detector
+        run: |
+          go test -race ./internal/remediation/...
+          go test -race ./internal/cli/cmd -run 'TestApplyNestedGoToolchainPlan|TestBuildFixResponse' -count=1
+      - name: Vet changed packages
+        run: go vet ./internal/remediation ./internal/cli/cmd
+      - name: Build every package
+        run: go build ./...
