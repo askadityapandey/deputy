@@ -1,0 +1,40 @@
+name: Validate publication date filters
+on:
+  push:
+    branches: [validation/publication-date-filter]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: 88416b7e61ab5abda7cfffacc3ff787f44865927
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Reproduce ignored request filters and truncated date bounds
+        shell: bash
+        run: |
+          git restore --source=70e4468 -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
+          set +e
+          go test ./internal/server ./internal/cli/flags -run 'TestScanPublicationWindow|TestPublicationDateUpperBoundIncludesWholePeriod' -count=1 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q 'publication window ignored' baseline.log
+          grep -q '999999999Z' baseline.log
+          git restore --source=88416b7e61ab5abda7cfffacc3ff787f44865927 -- internal/server/scan_handler.go internal/server/diff_handler.go internal/cli/flags/published.go
+      - name: Verify filters, date parsing and server requests
+        run: |
+          go test -race ./internal/scanning ./internal/cli/flags
+          go test -race ./internal/server -run TestScanPublicationWindow -count=1
+      - name: Vet changed packages
+        run: go vet ./internal/scanning ./internal/server ./internal/cli/flags
+      - name: Build every package
+        run: go build ./...
